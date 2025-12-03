@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TerraMark - Geolocalización</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Nunito:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --emerald-900: #064E3B;
+            --emerald-700: #047857;
+            --emerald-600: #059669;
+            --emerald-500: #10B981;
+            --emerald-400: #34D399;
+            --emerald-100: #D1FAE5;
+            --emerald-50: #ECFDF5;
+            --gold: #F59E0B;
+            --gold-light: #FCD34D;
+            --cream: #FFFBEB;
+            --white: #FFFFFF;
+            --text-dark: #1E293B;
+            --text-muted: #64748B;
+            --shadow-soft: 0 4px 20px rgba(5, 150, 105, 0.15);
+            --shadow-hover: 0 8px 30px rgba(5, 150, 105, 0.25);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--emerald-50);
+            color: var(--text-dark);
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        /* Leaf pattern background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5c-5 10-15 15-25 15 10 5 15 15 15 25 5-10 15-15 25-15-10-5-15-15-15-25z' fill='%2310B981' fill-opacity='0.03'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        .app-container {
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            height: 100vh;
+            position: relative;
+            z-index: 1;
+        }
+        
+        /* Map First (Left Side) */
+        .map-container {
+            position: relative;
+            order: 1;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        /* Sidebar Right */
+        .sidebar {
+            background: var(--white);
+            box-shadow: -5px 0 30px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            order: 2;
+            border-left: 4px solid var(--emerald-500);
+        }
+        
+        .header {
+            padding: 35px 30px;
+            background: linear-gradient(145deg, var(--emerald-600) 0%, var(--emerald-700) 100%);
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .header::before {
+            content: '🌿';
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 4rem;
+            opacity: 0.2;
+        }
+        
+        .logo {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2.4rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo-leaf {
+            display: inline-block;
+            transform: rotate(-15deg);
+        }
+        
+        .subtitle {
+            font-size: 0.95rem;
+            opacity: 0.9;
+            margin-top: 5px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Upload Section */
+        .upload-section {
+            padding: 25px 30px;
+            background: linear-gradient(180deg, var(--emerald-50) 0%, var(--white) 100%);
+        }
+        
+        .upload-zone {
+            border: 2px dashed var(--emerald-400);
+            border-radius: 20px;
+            padding: 35px 20px;
+            text-align: center;
+            transition: all 0.4s ease;
+            cursor: pointer;
+            background: var(--white);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(145deg, var(--emerald-100) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .upload-zone:hover::before {
+            opacity: 1;
+        }
+        
+        .upload-zone:hover {
+            border-color: var(--emerald-600);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+        
+        .upload-zone.dragover {
+            border-color: var(--gold);
+            background: var(--cream);
+        }
+        
+        .upload-illustration {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            background: linear-gradient(145deg, var(--emerald-500) 0%, var(--emerald-600) 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            box-shadow: 0 8px 25px rgba(16, 185, 129, 0.3);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .upload-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--emerald-900);
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .upload-text {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+        
+        #file-input {
+            display: none;
+        }
+        
+        .btn {
+            font-family: 'Nunito', sans-serif;
+            font-weight: 600;
+            padding: 14px 32px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(145deg, var(--emerald-500) 0%, var(--emerald-600) 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(16, 185, 129, 0.5);
+        }
+        
+        /* Format Guide */
+        .format-guide {
+            background: var(--cream);
+            border-radius: 15px;
+            padding: 18px;
+            margin-top: 20px;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+        
+        .format-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--gold);
+            margin-bottom: 12px;
+        }
+        
+        .format-example {
+            background: var(--white);
+            border-radius: 10px;
+            overflow: hidden;
+            font-size: 0.8rem;
+        }
+        
+        .format-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+        
+        .format-row.header-row {
+            background: var(--emerald-600);
+            color: white;
+            font-weight: 600;
+        }
+        
+        .format-cell {
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--emerald-100);
+        }
+        
+        .format-row:last-child .format-cell {
+            border-bottom: none;
+        }
+        
+        /* Stats */
+        .stats-section {
+            padding: 20px 30px;
+            display: flex;
+            gap: 15px;
+        }
+        
+        .stat-box {
+            flex: 1;
+            background: var(--white);
+            border-radius: 15px;
+            padding: 18px;
+            text-align: center;
+            box-shadow: var(--shadow-soft);
+            border: 1px solid var(--emerald-100);
+        }
+        
+        .stat-value {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--emerald-600);
+        }
+        
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+        
+        /* Locations List */
+        .locations-section {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid var(--emerald-100);
+        }
+        
+        .locations-header {
+            padding: 18px 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--emerald-50);
+        }
+        
+        .locations-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--emerald-900);
+        }
+        
+        .locations-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px 30px 30px;
+        }
+        
+        .locations-list::-webkit-scrollbar {
+            width: 5px;
+        }
+        
+        .locations-list::-webkit-scrollbar-track {
+            background: var(--emerald-50);
+        }
+        
+        .locations-list::-webkit-scrollbar-thumb {
+            background: var(--emerald-300);
+            border-radius: 5px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 50px 20px;
+        }
+        
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            opacity: 0.7;
+        }
+        
+        .empty-text {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+        
+        .location-card {
+            background: var(--white);
+            border-radius: 15px;
+            padding: 16px 18px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid var(--emerald-100);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .location-card:hover {
+            transform: translateX(-8px);
+            box-shadow: var(--shadow-hover);
+            border-color: var(--emerald-400);
+        }
+        
+        .location-marker {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(145deg, var(--emerald-500) 0%, var(--emerald-600) 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3);
+        }
+        
+        .location-info {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .location-name {
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .location-coords {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+        
+        .location-arrow {
+            color: var(--emerald-400);
+            font-size: 1.2rem;
+            transition: transform 0.3s ease;
+        }
+        
+        .location-card:hover .location-arrow {
+            transform: translateX(-5px);
+        }
+        
+        /* Map Controls */
+        .map-controls {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+        
+        .map-btn {
+            background: var(--white);
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 15px;
+            cursor: pointer;
+            font-size: 1.3rem;
+            transition: all 0.3s ease;
+            box-shadow: var(--shadow-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .map-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-hover);
+        }
+        
+        .map-btn.active {
+            background: linear-gradient(145deg, var(--emerald-500) 0%, var(--emerald-600) 100%);
+            color: white;
+        }
+        
+        /* Status Message */
+        .status-bar {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: var(--white);
+            padding: 16px 30px;
+            border-radius: 50px;
+            font-size: 0.95rem;
+            display: none;
+            box-shadow: var(--shadow-hover);
+            border-left: 4px solid var(--emerald-500);
+        }
+        
+        .status-bar.show {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideUp 0.4s ease;
+        }
+        
+        .status-bar.error {
+            border-left-color: #EF4444;
+        }
+        
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateX(-50%) translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+        }
+        
+        /* Custom Popup */
+        .leaflet-popup-content-wrapper {
+            background: var(--white);
+            border-radius: 15px;
+            box-shadow: var(--shadow-hover);
+            border-left: 4px solid var(--emerald-500);
+        }
+        
+        .leaflet-popup-content {
+            margin: 15px 18px;
+            font-family: 'Nunito', sans-serif;
+        }
+        
+        .leaflet-popup-tip {
+            background: var(--white);
+        }
+        
+        .popup-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--emerald-700);
+            margin-bottom: 8px;
+        }
+        
+        .popup-coords {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+        
+        /* Loading */
+        .loading {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        
+        .loading.show {
+            display: flex;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid var(--emerald-100);
+            border-top-color: var(--emerald-500);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        .loading-text {
+            margin-top: 25px;
+            color: var(--emerald-700);
+            font-size: 1rem;
+            font-weight: 500;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Responsive */
+        @media (max-width: 900px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: 55vh auto;
+            }
+            
+            .map-container {
+                order: 1;
+            }
+            
+            .sidebar {
+                order: 2;
+                border-left: none;
+                border-top: 4px solid var(--emerald-500);
+            }
+            
+            #map {
+                height: 55vh;
+            }
+            
+            .map-controls {
+                top: 15px;
+                left: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text">Cargando ubicaciones...</div>
+    </div>
+    
+    <div class="app-container">
+        <!-- Map Container (Left) -->
+        <main class="map-container">
+            <div id="map"></div>
+            
+            <div class="map-controls">
+                <button class="map-btn active" id="btn-satellite" title="Satélite" onclick="setMapLayer('satellite')">
+                    🛰️
+                </button>
+                <button class="map-btn" id="btn-streets" title="Calles" onclick="setMapLayer('streets')">
+                    🗺️
+                </button>
+                <button class="map-btn" id="btn-terrain" title="Terreno" onclick="setMapLayer('terrain')">
+                    🏔️
+                </button>
+                <button class="map-btn" id="btn-center" title="Centrar" onclick="centerMap()">
+                    📍
+                </button>
+            </div>
+            
+            <div class="status-bar" id="status-bar"></div>
+        </main>
+        
+        <!-- Sidebar (Right) -->
+        <aside class="sidebar">
+            <div class="header">
+                <h1 class="logo">
+                    <span class="logo-leaf">🍃</span>TerraMark
+                </h1>
+                <p class="subtitle">Sistema de Geolocalización</p>
+            </div>
+            
+            <div class="upload-section">
+                <div class="upload-zone" id="upload-zone">
+                    <div class="upload-illustration">📄</div>
+                    <p class="upload-title">Carga tu archivo Excel</p>
+                    <p class="upload-text">
+                        Arrastra tu archivo aquí o haz clic<br>
+                        para seleccionarlo de tu computadora
+                    </p>
+                    <input type="file" id="file-input" accept=".xlsx,.xls">
+                    <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">
+                        Seleccionar Archivo
+                    </button>
+                </div>
+                
+                <div class="format-guide">
+                    <div class="format-header">
+                        <span>💡</span> Formato del Excel
+                    </div>
+                    <div class="format-example">
+                        <div class="format-row header-row">
+                            <div class="format-cell">descripcion</div>
+                            <div class="format-cell">coordenadas</div>
+                        </div>
+                        <div class="format-row">
+                            <div class="format-cell">Mi Casa</div>
+                            <div class="format-cell">-6.77, -79.84</div>
+                        </div>
+                        <div class="format-row">
+                            <div class="format-cell">Instituto</div>
+                            <div class="format-cell">-6.78, -79.83</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-section">
+                <div class="stat-box">
+                    <div class="stat-value" id="total-locations">0</div>
+                    <div class="stat-label">Ubicaciones</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="current-zoom">--</div>
+                    <div class="stat-label">Nivel Zoom</div>
+                </div>
+            </div>
+            
+            <div class="locations-section">
+                <div class="locations-header">
+                    <span>🌍</span>
+                    <span class="locations-title">Ubicaciones Registradas</span>
+                </div>
+                <div class="locations-list" id="locations-list">
+                    <div class="empty-state">
+                        <div class="empty-icon">🗺️</div>
+                        <p class="empty-text">
+                            Aún no hay ubicaciones.<br>
+                            Sube un archivo Excel para comenzar.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Initialize Map
+        const map = L.map('map', {
+            zoomControl: false
+        }).setView([-9.19, -75.0152], 6);
+        
+        // Tile Layers - Google Maps
+        const layers = {
+            satellite: L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                maxZoom: 21
+            }),
+            hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                maxZoom: 21
+            }),
+            streets: L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                maxZoom: 21
+            }),
+            terrain: L.tileLayer('https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                maxZoom: 21
+            })
+        };
+        
+        let currentTileLayer = layers.hybrid;
+        currentTileLayer.addTo(map);
+        
+        let markers = [];
+        let markersGroup = L.featureGroup().addTo(map);
+        
+        // Update zoom display
+        map.on('zoomend', () => {
+            document.getElementById('current-zoom').textContent = map.getZoom();
+        });
+        document.getElementById('current-zoom').textContent = map.getZoom();
+        
+        // Custom Icon - Nature themed
+        function createCustomIcon(index) {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="
+                    background: linear-gradient(145deg, #10B981 0%, #059669 100%);
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 50% 50% 50% 0;
+                    transform: rotate(-45deg);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    box-shadow: 0 4px 15px rgba(16, 185, 129, 0.5);
+                    border: 3px solid white;
+                ">
+                    <span style="
+                        transform: rotate(45deg);
+                        font-family: 'Nunito', sans-serif;
+                        font-weight: 700;
+                        color: white;
+                        font-size: 13px;
+                    ">${index}</span>
+                </div>`,
+                iconSize: [36, 36],
+                iconAnchor: [18, 36],
+                popupAnchor: [0, -36]
+            });
+        }
+        
+        // Change map layer
+        function setMapLayer(layerName) {
+            if (currentTileLayer) {
+                map.removeLayer(currentTileLayer);
+            }
+            
+            currentTileLayer = layerName === 'satellite' ? layers.hybrid : layers[layerName];
+            currentTileLayer.addTo(map);
+            
+            if (markersGroup) {
+                markersGroup.bringToFront();
+            }
+            
+            document.querySelectorAll('.map-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('btn-' + layerName).classList.add('active');
+        }
+        
+        // Center map
+        function centerMap() {
+            if (markers.length > 0) {
+                map.fitBounds(markersGroup.getBounds(), { padding: [50, 50] });
+            }
+        }
+        
+        // Status message
+        function showStatus(message, type = 'success') {
+            const statusBar = document.getElementById('status-bar');
+            statusBar.innerHTML = `<span>${type === 'success' ? '✓' : '⚠'}</span> ${message}`;
+            statusBar.className = 'status-bar show ' + type;
+            
+            setTimeout(() => {
+                statusBar.classList.remove('show');
+            }, 4000);
+        }
+        
+        // Loading
+        function setLoading(show) {
+            document.getElementById('loading').classList.toggle('show', show);
+        }
+        
+        // Display locations
+        function displayLocations(locations) {
+            markersGroup.clearLayers();
+            markers = [];
+            
+            locations.forEach((loc, index) => {
+                const marker = L.marker([loc.lat, loc.lon], {
+                    icon: createCustomIcon(index + 1)
+                });
+                
+                marker.bindPopup(`
+                    <div class="popup-title">${loc.descripcion}</div>
+                    <div class="popup-coords">
+                        Lat: ${loc.lat.toFixed(6)}<br>
+                        Lon: ${loc.lon.toFixed(6)}
+                    </div>
+                `);
+                
+                markersGroup.addLayer(marker);
+                markers.push(marker);
+            });
+            
+            document.getElementById('total-locations').textContent = locations.length;
+            
+            const listContainer = document.getElementById('locations-list');
+            listContainer.innerHTML = locations.map((loc, index) => `
+                <div class="location-card" onclick="flyToLocation(${loc.lat}, ${loc.lon})">
+                    <div class="location-marker">${index + 1}</div>
+                    <div class="location-info">
+                        <div class="location-name">${loc.descripcion}</div>
+                        <div class="location-coords">${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}</div>
+                    </div>
+                    <div class="location-arrow">←</div>
+                </div>
+            `).join('');
+            
+            if (markers.length > 0) {
+                map.fitBounds(markersGroup.getBounds(), { padding: [50, 50] });
+            }
+        }
+        
+        // Fly to location
+        function flyToLocation(lat, lon) {
+            map.flyTo([lat, lon], 17, { duration: 1.5 });
+            
+            markers.forEach(marker => {
+                const pos = marker.getLatLng();
+                if (Math.abs(pos.lat - lat) < 0.0001 && Math.abs(pos.lng - lon) < 0.0001) {
+                    marker.openPopup();
+                }
+            });
+        }
+        
+        // File upload
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        async function handleFile(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/i)) {
+                showStatus('Solo se permiten archivos Excel (.xlsx, .xls)', 'error');
+                return;
+            }
+            
+            setLoading(true);
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayLocations(data.locations);
+                    showStatus(`¡${data.count} ubicaciones cargadas exitosamente!`, 'success');
+                } else {
+                    showStatus(data.error, 'error');
+                }
+            } catch (error) {
+                showStatus('Error de conexión con el servidor', 'error');
+            }
+            
+            setLoading(false);
+        }
+    </script>
+</body>
+</html>
